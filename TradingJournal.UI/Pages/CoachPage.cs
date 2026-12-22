@@ -67,7 +67,7 @@ public class CoachPage : PageBase
         _reportCard.Controls.Add(reportBottom);
 
         // Sağ: sohbet
-        var suggestions = new FlowLayoutPanel { Dock = DockStyle.Bottom, BackColor = Theme.Card, Padding = new Padding(0, 4, 0, 4) };
+        var suggestions = new FlowLayoutPanel { BackColor = Theme.Card, Padding = new Padding(0, 4, 0, 4) };
         foreach (string q in SuggestedQuestions)
         {
             var chip = new FlatButton(q) { Height = 30, Font = Theme.Small };
@@ -75,7 +75,7 @@ public class CoachPage : PageBase
             suggestions.Controls.Add(chip);
         }
 
-        var inputRow = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 44, ColumnCount = 2, BackColor = Theme.Card };
+        var inputRow = new TableLayoutPanel { ColumnCount = 2, BackColor = Theme.Card };
         inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
         _question.Dock = DockStyle.Fill;
@@ -83,19 +83,31 @@ public class CoachPage : PageBase
         inputRow.Controls.Add(_question, 0, 0);
         inputRow.Controls.Add(_askButton, 1, 0);
 
-        _chatCard.Controls.Add(_chatText);
-        _chatCard.Controls.Add(suggestions);
-        _chatCard.Controls.Add(inputRow);
-
-        // Öneri düğmeleri genişliğe göre kaç satıra sığıyorsa panel o kadar uzar (sabit yükseklik alttakileri kesiyordu).
-        void FitSuggestions()
+        // Sohbet, öneri düğmeleri ve soru satırı alttan üste doğru elle yerleştirilir.
+        // Eskiden öneri paneli Dock=Bottom iken yerleşim sırasında kendi yüksekliğini değiştiriyordu; panel aşağı doğru
+        // uzayıp soru kutusunun ve "Sor" düğmesinin üstünü örtüyordu. Burada soru satırının yeri her zaman ayrılır.
+        var chatBody = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card };
+        _chatText.Dock = DockStyle.None;
+        chatBody.Controls.Add(_chatText);
+        chatBody.Controls.Add(suggestions);
+        chatBody.Controls.Add(inputRow);
+        chatBody.Layout += (_, _) =>
         {
-            int needed = suggestions.GetPreferredSize(new Size(suggestions.Width, 0)).Height;
-            if (needed > 0 && suggestions.Height != needed)
-                suggestions.Height = needed;
-        }
-        suggestions.SizeChanged += (_, _) => FitSuggestions();
-        suggestions.Layout += (_, _) => FitSuggestions();
+            const int inputHeight = 44;
+            int width = chatBody.ClientSize.Width;
+            int height = chatBody.ClientSize.Height;
+            if (width <= 0 || height <= inputHeight) return;   // sayfa henüz görünmüyor ya da pencere simge durumunda
+
+            int inputTop = height - inputHeight;
+            // Düğmeler genişliğe göre kaç satıra sığıyorsa o kadar yer ister; en fazla soru satırının üstündeki alanı alır.
+            int wanted = suggestions.GetPreferredSize(new Size(width, 0)).Height;
+            int suggestionsTop = Math.Max(0, inputTop - wanted);
+
+            inputRow.SetBounds(0, inputTop, width, inputHeight);
+            suggestions.SetBounds(0, suggestionsTop, width, inputTop - suggestionsTop);
+            _chatText.SetBounds(0, 0, width, suggestionsTop);
+        };
+        _chatCard.Controls.Add(chatBody);
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Background };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
