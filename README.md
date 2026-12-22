@@ -138,7 +138,7 @@ Aynı işi GitHub'ın sunucusunda yapan bir iş akışı da hazırdır ([release
 
 ## Örnek veri
 
-**Tanımlar → Örnek veri oluştur** ayrı bir "Demo Prop Hesap (örnek veri)" hesabına son 4 aya yayılmış ~180 işlem ekler (`TradingJournal.Services/Demo/DemoDataGenerator`). Veriye bilinçli örüntüler gizlenmiştir (Londra Long işlemleri güçlü, NY öğleden sonra Short ve Cuma zayıf, FOMO/Revenge zararlı, kazananlar erken kapatılıyor); analiz ekranları ve yapay zeka koçu bunları bulabilmelidir. **Örnek verileri sil** hepsini kaldırır, kullanıcının kendi verisine dokunmaz.
+**Tanımlar → Örnek veri oluştur** ayrı bir "Demo Prop Hesap (örnek veri)" hesabına son 4 aya yayılmış ~180 işlem ekler (`TradingJournal.Services/Demo/DemoDataGenerator`). Veriye bilinçli örüntüler gizlenmiştir (Londra Long işlemleri güçlü, NY öğleden sonra Short ve Cuma zayıf, FOMO/Revenge zararlı, kazananlar erken kapatılıyor); analiz ekranları ve yapay zeka koçu bunları bulabilmelidir. Genel tablo dengelidir: hesap makul bir kârla biter, ama düzeltilecek belirgin hatalar içerir. **Örnek verileri sil** hepsini kaldırır, kullanıcının kendi verisine dokunmaz.
 
 ## Chart Vault entegrasyonu
 

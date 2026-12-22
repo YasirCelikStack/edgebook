@@ -17,7 +17,10 @@ public static class ReleaseNotes
                 "Net kâr, win rate, profit factor, ortalama R, beklenti ve max drawdown kartlarının üstüne gel: " +
                 "ne anlama geldiği sade bir dille ve örnekle açıklanır."),
             new("\uE897", "Trading nedir?",
-                "Sol menüdeki yeni pencere; trading, trader, Long/Short, stop loss ve lot gibi kavramları hiç bilmeyenler için anlatır.")
+                "Sol menüdeki yeni pencere; trading, trader, Long/Short, stop loss ve lot gibi kavramları hiç bilmeyenler için anlatır."),
+            new("\uE768", "Daha dengeli örnek veri",
+                "Örnek hesap artık makul bir kârla bitiyor; Cuma ve FOMO işlemleri gibi bulunacak zayıf noktalar yine içinde. " +
+                "Görmek için Tanımlar'da örnek verileri silip yeniden oluştur.")
         ]),
         new(new Version(1, 0, 5),
         [

@@ -15,6 +15,7 @@ namespace TradingJournal.Services.Demo;
 //   • FOMO / Revenge etiketli işlemler çoğunlukla zararlı, kayıptan sonra risk büyütülüyor
 //   • A+ Setup etiketli işlemler daha başarılı
 //   • Kazananlar erken kapatılıyor, kaybedenler daha uzun tutuluyor
+// Genel tablo dengelidir: hesap kârda biter ama düzeltilecek belirgin hatalar vardır (bkz. IsBalanced).
 // Tüm örnek işlemler ayrı bir "örnek veri" hesabına yazılır; silince kullanıcının kendi verisi etkilenmez.
 public class DemoDataGenerator
 {
@@ -84,13 +85,11 @@ public class DemoDataGenerator
         return await db.Accounts.AnyAsync(a => a.Name == AccountName);
     }
 
-    public async Task<int> GenerateAsync(int tradeCount = 180, int seed = 42)
+    public async Task<int> GenerateAsync(int tradeCount = 180)
     {
         using var db = DbContextFactory.Create();
         if (await db.Accounts.AnyAsync(a => a.Name == AccountName))
             throw new DomainException("Örnek veri zaten var. Yeniden oluşturmak için önce \"Örnek verileri sil\"e bas.");
-
-        var random = new Random(seed);
 
         var account = new Account
         {
@@ -108,12 +107,64 @@ public class DemoDataGenerator
         Dictionary<string, Strategy> strategies = await GetStrategiesAsync(db);
         Dictionary<string, Tag> tags = await GetTagsAsync(db);
 
-        DateTime start = DateTime.Today.AddDays(-120);
+        List<Trade> trades = BuildBalancedTrades(account, instruments, strategies, tags, tradeCount, DateTime.Now);
+        db.Trades.AddRange(trades);
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new DataAccessException("Örnek veriler kaydedilemedi.", ex);
+        }
+
+        return trades.Count;
+    }
+
+    // Rastgele üretim bazen çok karamsar (ya da gerçek dışı parlak) bir hesap çıkarabilir.
+    // Bu yüzden dengeli bir tablo çıkana kadar farklı başlangıç değerleri (seed) denenir.
+    // Aynı gün içinde sonuç hep aynıdır, çünkü denemeler her zaman 1'den başlar.
+    internal static List<Trade> BuildBalancedTrades(Account account, IReadOnlyDictionary<string, Instrument> instruments,
+        IReadOnlyDictionary<string, Strategy> strategies, IReadOnlyDictionary<string, Tag> tags, int tradeCount, DateTime now)
+    {
+        const int maxAttempts = 2000;
+        List<Trade> trades = [];
+        for (int seed = 1; seed <= maxAttempts; seed++)
+        {
+            trades = BuildTrades(account, instruments, strategies, tags, tradeCount, now, new Random(seed));
+            if (IsBalanced(trades, account.InitialBalance, now))
+                break;
+        }
+        return trades;
+    }
+
+    // Dengeli tablo: hesap makul kârda, düşüşler sınırlı, son ay artıda;
+    // ama analizde bulunacak zayıf noktalar (Cuma, FOMO/Revenge) gerçekten zararda.
+    internal static bool IsBalanced(List<Trade> trades, decimal initialBalance, DateTime now)
+    {
+        TradeStatistics all = new StatisticsService().Calculate(trades);
+        decimal NetOf(Func<Trade, bool> filter) => trades.Where(t => t.IsClosed && filter(t)).Sum(t => t.NetPnL!.Value);
+
+        return all.NetProfit >= initialBalance * 0.06m && all.NetProfit <= initialBalance * 0.14m
+            && all.WinRate is >= 46 and <= 58
+            && all.MaxDrawdown <= initialBalance * 0.06m
+            && NetOf(t => t.CloseTime >= now.AddDays(-30)) > 0
+            && NetOf(t => SessionClassifier.GetSession(t.OpenTime) == TradingSession.London) > 0
+            && NetOf(t => t.OpenTime.DayOfWeek == DayOfWeek.Friday) < -initialBalance * 0.01m
+            && NetOf(t => t.Tags.Any(tag => tag.Name is "FOMO" or "Revenge")) < -initialBalance * 0.01m;
+    }
+
+    private static List<Trade> BuildTrades(Account account, IReadOnlyDictionary<string, Instrument> instruments,
+        IReadOnlyDictionary<string, Strategy> strategies, IReadOnlyDictionary<string, Tag> tags, int tradeCount, DateTime now, Random random)
+    {
+        var result = new List<Trade>(tradeCount);
+        DateTime start = now.Date.AddDays(-120);
         bool previousLoss = false;
 
         // İşlem zamanlarını önce üret, sırala: "kayıptan sonra revenge" örüntüsü sıralı olmalı.
         var times = Enumerable.Range(0, tradeCount)
-            .Select(_ => PickOpenTime(random, start))
+            .Select(_ => PickOpenTime(random, start, now))
             .OrderBy(x => x.OpenTime)
             .ToList();
 
@@ -126,24 +177,24 @@ public class DemoDataGenerator
             Killzone killzone = SessionClassifier.GetKillzone(openTime);
 
             // --- Etiketler ve davranış ---
-            bool isRevenge = previousLoss && random.NextDouble() < 0.3;
-            bool isFomo = !isRevenge && random.NextDouble() < 0.12;
+            bool isRevenge = previousLoss && random.NextDouble() < 0.15;
+            bool isFomo = !isRevenge && random.NextDouble() < 0.1;
             bool isAPlus = !isRevenge && !isFomo && random.NextDouble() < 0.2;
             bool isNews = random.NextDouble() < 0.08;
 
             // --- Kazanma olasılığı: gizli örüntüler burada ---
-            double winChance = 0.44;
+            double winChance = 0.51;
             if (session == TradingSession.London) winChance += 0.14;
             if (session == TradingSession.London && direction == TradeDirection.Long && info.Symbol is "EURUSD" or "GBPUSD") winChance += 0.1;
             if (killzone == Killzone.NewYorkPm && direction == TradeDirection.Short) winChance -= 0.22;
-            if (openTime.DayOfWeek == DayOfWeek.Friday) winChance -= 0.12;
+            if (openTime.DayOfWeek == DayOfWeek.Friday) winChance -= 0.2;
             if (session == TradingSession.Asia && info.Symbol == "XAUUSD") winChance -= 0.1;
             if (isFomo || isRevenge) winChance -= 0.25;
             if (isAPlus) winChance += 0.2;
             if (isNews) winChance -= 0.1;
             winChance = Math.Clamp(winChance, 0.08, 0.85);
 
-            decimal plannedRR = (decimal)(1.5 + random.NextDouble() * 1.5);
+            decimal plannedRR = (decimal)(1.2 + random.NextDouble() * 1.0);
             double roll = random.NextDouble();
             bool earlyExit = false;
             decimal resultR;
@@ -162,7 +213,7 @@ public class DemoDataGenerator
                 ? (earlyExit ? 10 + random.NextDouble() * 30 : 25 + random.NextDouble() * 100)
                 : 45 + random.NextDouble() * 260;
 
-            decimal riskPercent = isRevenge ? 2m : session == TradingSession.Asia ? 0.5m : 1m;
+            decimal riskPercent = isRevenge ? 1.2m : session == TradingSession.Asia ? 0.25m : 0.5m;
             decimal riskAmount = account.InitialBalance * riskPercent / 100m;
 
             // --- Fiyatlar ---
@@ -223,19 +274,10 @@ public class DemoDataGenerator
                 : isFomo || isRevenge ? random.Next(1, 3)
                 : random.Next(2, 5);
 
-            db.Trades.Add(trade);
+            result.Add(trade);
         }
 
-        try
-        {
-            await db.SaveChangesAsync();
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new DataAccessException("Örnek veriler kaydedilemedi.", ex);
-        }
-
-        return times.Count;
+        return result;
     }
 
     // Örnek hesabı (cascade ile tüm işlemleriyle) ve artık kullanılmayan örnek stratejileri siler.
@@ -259,7 +301,7 @@ public class DemoDataGenerator
 
     // ---------------- Yardımcılar ----------------
 
-    private static (DateTime OpenTime, TradingSession Session) PickOpenTime(Random random, DateTime start)
+    private static (DateTime OpenTime, TradingSession Session) PickOpenTime(Random random, DateTime start, DateTime now)
     {
         // Seans ağırlıkları: Londra ve Londra+NY en çok işlem yapılan dilimler.
         double s = random.NextDouble();
@@ -279,8 +321,8 @@ public class DemoDataGenerator
 
         DateTime ny = day.Date.AddMinutes(random.Next(fromMinute, toMinute));
         DateTime local = SessionClassifier.FromNewYorkTime(ny);
-        if (local > DateTime.Now.AddHours(-6))
-            local = DateTime.Now.AddDays(-1).Date.AddHours(11);
+        if (local > now.AddHours(-6))
+            local = now.AddDays(-1).Date.AddHours(11);
         return (local, SessionClassifier.GetSession(local));
     }
 
