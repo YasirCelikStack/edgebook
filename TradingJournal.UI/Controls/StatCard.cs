@@ -1,17 +1,22 @@
 using System.ComponentModel;
+using TradingJournal.UI.Helpers;
 using TradingJournal.UI.Theming;
 
 namespace TradingJournal.UI.Controls;
 
 // Panel sayfasındaki KPI kartı: küçük başlık, büyük değer, altında açıklama.
+// Terim verilirse sağ üstte bilgi simgesi çıkar ve üstüne gelince açıklaması gösterilir.
 [DesignerCategory("Code")]
 public class StatCard : Control
 {
+    private static readonly Font InfoIcon = new("Segoe MDL2 Assets", 8f);
+
     private string _value = "-";
     private string _caption = string.Empty;
     private Color _valueColor = Theme.Text;
+    private readonly bool _hasTerm;
 
-    public StatCard(string title, string glyph)
+    public StatCard(string title, string glyph, TradingTerm? term = null)
     {
         Title = title;
         Glyph = glyph;
@@ -19,6 +24,10 @@ public class StatCard : Control
         BackColor = Theme.Background;
         Margin = new Padding(8);
         SetStyle(ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+
+        _hasTerm = term is not null;
+        if (term is not null)
+            TermToolTip.Attach(this, term);
     }
 
     public string Title { get; }
@@ -47,5 +56,9 @@ public class StatCard : Control
         TextRenderer.DrawText(g, Title, Theme.Body, new Point(60, 24), Theme.TextMuted);
         TextRenderer.DrawText(g, _value, Theme.BigNumber, new Point(14, 58), _valueColor);
         TextRenderer.DrawText(g, _caption, Theme.Small, new Point(16, Height - 28), Theme.TextFaint);
+
+        if (_hasTerm)
+            TextRenderer.DrawText(g, "\uE946", InfoIcon, new Rectangle(Width - 24, 6, 18, 18), Theme.TextFaint,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 }

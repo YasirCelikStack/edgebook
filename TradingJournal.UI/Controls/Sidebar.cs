@@ -55,6 +55,19 @@ public class Sidebar : Panel
         _nextTop += 48;
     }
 
+    // Sayfa açmayan menü satırı (örn. bir pencere açar). Seçili sayfa değişmez.
+    public void AddAction(string text, string glyph, Action onClick)
+    {
+        var item = new NavItem(text, text, glyph)
+        {
+            Location = new Point(12, _nextTop),
+            Size = new Size(Width - 24, 42)
+        };
+        item.Click += (_, _) => onClick();
+        Controls.Add(item);
+        _nextTop += 48;
+    }
+
     public void Select(string key)
     {
         foreach (NavItem item in _items)

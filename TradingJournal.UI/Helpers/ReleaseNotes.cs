@@ -11,6 +11,14 @@ public static class ReleaseNotes
 
     public static IReadOnlyList<Release> All { get; } =
     [
+        new(new Version(1, 0, 6),
+        [
+            new("\uE946", "Panelde açıklamalar",
+                "Net kâr, win rate, profit factor, ortalama R, beklenti ve max drawdown kartlarının üstüne gel: " +
+                "ne anlama geldiği sade bir dille ve örnekle açıklanır."),
+            new("\uE897", "Trading nedir?",
+                "Sol menüdeki yeni pencere; trading, trader, Long/Short, stop loss ve lot gibi kavramları hiç bilmeyenler için anlatır.")
+        ]),
         new(new Version(1, 0, 5),
         [
             new("\uE90F", "Chart Vault aktarımında kâr/zarar düzeltmesi",

@@ -77,6 +77,7 @@ public class MainForm : XtraForm
         _sidebar.AddItem("coach", "Yapay zeka koçu", "\uE99A");
         _sidebar.AddItem("definitions", "Tanımlar", Theme.Glyph.Settings);
         _sidebar.AddItem("import", "Chart Vault", "\uE895");
+        _sidebar.AddAction("Trading nedir?", "\uE897", ShowTradingGuide);
         _sidebar.ItemSelected += async (_, key) => await NavigateAsync(key);
 
         BuildTopBar();
@@ -142,6 +143,12 @@ public class MainForm : XtraForm
             return;
         }
         using var form = new WhatsNewForm(notes, headline);
+        form.ShowDialog(this);
+    }
+
+    private void ShowTradingGuide()
+    {
+        using var form = new TradingGuideForm();
         form.ShowDialog(this);
     }
 
