@@ -67,6 +67,7 @@ public class ImportPage : PageBase
         _view = new GridView(_grid);
         _grid.MainView = _view;
         ConfigureGrid();
+        GridStyler.UseRowSelection(_view);
         _previewCard.Dock = DockStyle.Fill;
         _previewCard.Controls.Add(_grid);
 

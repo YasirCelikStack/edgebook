@@ -37,7 +37,7 @@ public abstract class EntityListForm<T> : XtraForm where T : BaseEntity, new()
         View.OptionsDetail.EnableMasterViewMode = false; // Trades koleksiyonunu alt tablo olarak gösterme.
         View.OptionsView.ShowGroupPanel = false;
         View.OptionsFind.AlwaysVisible = true;
-        View.OptionsSelection.EnableAppearanceFocusedCell = false;
+        TradingJournal.UI.Helpers.GridStyler.UseRowSelection(View);
         View.DoubleClick += async (_, _) => await EditSelectedAsync();
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(6) };

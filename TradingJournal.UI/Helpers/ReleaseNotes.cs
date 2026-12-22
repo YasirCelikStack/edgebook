@@ -24,6 +24,8 @@ public static class ReleaseNotes
             new("\uE99A", "Yoğunluğa dayanıklı koç",
                 "Gemini'nin ana modelleri yoğunsa koç otomatik olarak hafif modellere geçer. Yeni rapor alınamazsa kayıtlı son rapor ekranda kalır. " +
                 "Soru kutusunun ve hazır soruların bazen kaybolması da düzeltildi."),
+            new("\uE8B3", "Listelerde satır seçimi",
+                "Bir işleme tıklayınca tek bir hücre değil satırın tamamı seçilir; farenin üstündeki satır da hafifçe aydınlanır."),
             new("\uE768", "Daha dengeli örnek veri",
                 "Örnek hesap artık makul bir kârla bitiyor; Cuma ve FOMO işlemleri gibi bulunacak zayıf noktalar yine içinde. " +
                 "Görmek için Tanımlar'da örnek verileri silip yeniden oluştur.")

@@ -86,7 +86,7 @@ public class TradesPage : PageBase
         _view.OptionsView.ColumnAutoWidth = true;
         _view.OptionsFind.AlwaysVisible = true;
         _view.OptionsFind.FindNullPrompt = "Sembol, strateji, etiket ara...";
-        _view.OptionsSelection.EnableAppearanceFocusedCell = false;
+        GridStyler.UseRowSelection(_view);
         _view.RowHeight = 58;
         _view.Appearance.Row.BackColor = Theme.Card;
         _view.Appearance.Empty.BackColor = Theme.Card;
