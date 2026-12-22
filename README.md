@@ -13,7 +13,23 @@ Trader'ların işlemlerini kaydedip performanslarını analiz ettiği, yapay zek
 > [!IMPORTANT]
 > **"Windows bilgisayarınızı korudu" uyarısı çıkarsa:** Pencerede **Ek bilgi**'ye, ardından **Yine de çalıştır**'a tıklayın.
 >
-> Bu uyarı EdgeBook'ta bir sorun olduğu anlamına gelmez. Windows SmartScreen, ücretli bir kod imzalama sertifikasıyla imzalanmamış ve henüz az kişinin indirdiği programlarda bu uyarıyı gösterir. EdgeBook bir öğrenci projesidir ve imzasızdır. Kaynak kodun tamamı bu repoda açıktır; kurulum dosyası bu repodaki koddan GitHub Actions ile ([release.yml](.github/workflows/release.yml)) üretilip [Releases](https://github.com/YasirCelikStack/edgebook/releases) sayfasına yüklenir. Dosyayı yalnızca bu sayfadan indirin.
+> Bu uyarı EdgeBook'ta bir sorun olduğu anlamına gelmez. Windows SmartScreen, ücretli bir kod imzalama sertifikasıyla imzalanmamış ve henüz az kişinin indirdiği programlarda bu uyarıyı gösterir. EdgeBook bir öğrenci projesidir ve imzasızdır. Kaynak kodun tamamı bu repoda açıktır; kurulum dosyası bu repodaki koddan [release.ps1](release.ps1) betiğiyle üretilip [Releases](https://github.com/YasirCelikStack/edgebook/releases) sayfasına yüklenir. Dosyayı yalnızca bu sayfadan indirin.
+
+## Ne işe yarar?
+
+**Trading**, döviz, altın ya da kripto gibi bir varlığı alıp satarak fiyat farkından kazanmaya çalışmaktır; bunu düzenli yapan kişiye **trader** denir. Çok sayıda işlem yapan biri, hangi gün, hangi saatte ve hangi hatayla para kaybettiğini aklında tutamaz.
+
+EdgeBook her işlemi grafiği ve notlarıyla kaydeder, kazandıran ve kaybettiren örüntüleri istatistikle gösterir, yapay zeka koçu da bunları yorumlar. Kısacası bir sporcunun antrenman günlüğünün trader için olanıdır. EdgeBook yatırım tavsiyesi vermez.
+
+<!-- EKRAN GÖRÜNTÜLERİ: görselleri docs/screenshots klasörüne bu adlarla koyduktan sonra bu yorum satırlarını kaldırın.
+## Ekran görüntüleri
+
+| Panel | İşlemler |
+|---|---|
+| ![Panel](docs/screenshots/panel.png) | ![İşlemler](docs/screenshots/islemler.png) |
+| **Analiz** | **Yapay zeka koçu** |
+| ![Analiz](docs/screenshots/analiz.png) | ![Yapay zeka koçu](docs/screenshots/koc.png) |
+-->
 
 ## İndir
 
@@ -41,6 +57,7 @@ Trader'ların işlemlerini kaydedip performanslarını analiz ettiği, yapay zek
 | `TradingJournal.Data` | EF Core `DbContext`, tablo eşlemeleri, generic repository, migration'lar |
 | `TradingJournal.Services` | İş mantığı: istatistikler, analiz, risk kuralları, yapay zeka koçu, Chart Vault aktarımı, ekran görüntüleri, örnek veri |
 | `TradingJournal.UI` | DevExpress ile Windows Forms arayüzü |
+| `TradingJournal.Tests` | Birim testleri (xUnit) |
 
 Bağımlılık yönü tek taraflıdır: **UI → Services → Data → Core**.
 
@@ -70,6 +87,14 @@ Uygulama ilk açılışta veritabanını kendisi oluşturur (`Database.Migrate()
 
 > `TradingJournal.UI.csproj` içindeki `DevExpressVersion` değeri, bilgisayarında kurulu DevExpress sürümüyle aynı olmalıdır.
 
+### Testler
+
+```powershell
+dotnet test TradingJournal.Tests
+```
+
+Visual Studio'da **Test → Run All Tests** ile de çalışır. Testler kâr/zarar ve R hesabını, risk kurallarını, panel göstergelerini, hatalı girişlerin reddedilmesini ve Chart Vault aktarımındaki lot hesabını kontrol eder. Arayüze ve veritabanına ihtiyaç duymaz.
+
 ### İsteğe bağlı ayarlar
 
 - **Yapay zeka koçu:** Uygulamada **Yapay zeka koçu → Anahtar ayarla** ile kendi ücretsiz Gemini anahtarınızı girin ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).
@@ -81,7 +106,8 @@ API anahtarları, bağlantı bilgileri ve veritabanı dosyası repoya dahil edil
 
 Koyu tema, solda menü, üstte hesap seçici ve "Yeni işlem" (Ctrl+N) düğmesi.
 
-- **Panel:** KPI kartları (net kâr, win rate, profit factor, ortalama R, beklenti, max drawdown), equity curve, R dağılımı, seans performansı ve hesabın risk kuralı doluluk çubukları.
+- **Panel:** KPI kartları (net kâr, win rate, profit factor, ortalama R, beklenti, max drawdown), equity curve, R dağılımı, seans performansı ve hesabın risk kuralı doluluk çubukları. Kartların üstüne gelince terim, örnekle birlikte sade bir dille açıklanır.
+- **Trading nedir?:** Sol menüden açılan pencere; trading, Long/Short, stop loss ve lot gibi kavramları hiç bilmeyenler için anlatır. Açıklamalar `TradingTerms` sınıfında tek yerde durur.
 - **İşlemler:** Sade işlem listesi ve sağda detay paneli: sonuç, risk/ödül çubuğu, detaylar, etiketler, notlar. **Chart ekran görüntüleri** dosyadan, sürükle-bırak ile veya **Ctrl+V** ile panodan eklenir. Görüntüler `%LocalAppData%\EdgeBook\screenshots` klasöründe saklanır.
 - **Takvim:** Günlük net sonuç takvimi ve haftalık toplamlar. Bir güne tıklayınca o günün işlemleri listelenir.
 - **Analiz:** DevExpress `PivotGridControl` ile çapraz tablolar. Hazır analizler: Seans × Yön, Sembol × Seans × Yön (ör. "Asya'da EURUSD Long işlemlerin başarı oranı"), Killzone, Gün × Saat, İşlemde kalma süresi, Risk büyüklüğü, Strateji, Aylık. Alanlar sürükle-bırak ile değiştirilebilir, tablo Excel'e aktarılabilir. Sağ panelde davranış istatistikleri (işlemde kalma süresi, ortalama risk, planlanan RR, seriler) ve en güçlü / en zayıf sembol-seans-yön kombinasyonları. Seanslar New York saatine göre, yaz/kış saati farkı dahil dakika hassasiyetinde hesaplanır.
@@ -96,14 +122,19 @@ Koyu tema, solda menü, üstte hesap seçici ve "Yeni işlem" (Ctrl+N) düğmesi
 
 ## Yeni sürüm yayınlama (geliştirici)
 
-Kurulum dosyası ve otomatik güncellemeler [Velopack](https://velopack.io) ile üretilir ve GitHub Releases'a yüklenir. Yayın, GitHub Actions ile GitHub'ın sunucusunda yapılır ([.github/workflows/release.yml](.github/workflows/release.yml)); geliştiricinin bilgisayarından büyük dosya yüklenmez.
+Kurulum dosyası ve güncelleme paketleri [Velopack](https://velopack.io) ile üretilir ve GitHub Releases'a yüklenir. Yayınlar geliştiricinin bilgisayarından [release.ps1](release.ps1) betiğiyle yapılır:
 
-1. Bir kez: repoda **Settings → Secrets and variables → Actions** altına `DEVEXPRESS_NUGET_KEY`, `CHARTVAULT_SUPABASE_URL` ve `CHARTVAULT_PUBLISHABLE_KEY` secret'larını ekleyin.
-2. Her sürümde: **Actions → Yeni sürüm yayınla → Run workflow**, sürüm numarasını yazın (ör. `1.0.2`) ve çalıştırın.
+1. `TradingJournal.UI/Helpers/ReleaseNotes.cs` dosyasına yeni sürümün maddelerini ekleyin; kullanıcılar güncellemeden sonra bunları "Yenilikler" penceresinde görür.
+2. Repo klasöründe, PowerShell'de:
 
-Yayından önce `TradingJournal.UI/Helpers/ReleaseNotes.cs` dosyasına yeni sürümün maddelerini ekleyin; kullanıcılar güncellemeden sonra bunları "Yenilikler" penceresinde görür.
+```powershell
+$env:GITHUB_TOKEN = "github_pat_..."   # dosyaya yazmayın
+.\release.ps1 -Version 1.0.6
+```
 
-İş akışı uygulamayı self-contained derler, `vpk pack` ile kurulum ve güncelleme paketlerini üretir ve `vpk upload github` ile yayınlar. Gemini anahtarı pakete hiçbir zaman konmaz. Paket kimliği `EdgeBookApp`tir; uygulama `%LocalAppData%\EdgeBookApp` altına kurulur, veriler ayrı klasörde (`%LocalAppData%\EdgeBook`) kalır. Aynı işi yerel olarak yapan [release.ps1](release.ps1) betiği de yedek olarak durur.
+Betik uygulamayı self-contained derler, `vpk pack` ile kurulum ve güncelleme paketlerini üretir ve `vpk upload github` ile yayınlar. Gemini anahtarı doluysa durur; anahtar pakete hiçbir zaman konmaz. Paket kimliği `EdgeBookApp`tir; uygulama `%LocalAppData%\EdgeBookApp` altına kurulur, veriler ayrı klasörde (`%LocalAppData%\EdgeBook`) kalır.
+
+Aynı işi GitHub'ın sunucusunda yapan bir iş akışı da hazırdır ([release.yml](.github/workflows/release.yml)); çalışması için DevExpress NuGet anahtarının repoya secret olarak eklenmesi gerekir. Şu ana kadarki sürümler bu yolla yayınlanmamıştır.
 
 ## Örnek veri
 
