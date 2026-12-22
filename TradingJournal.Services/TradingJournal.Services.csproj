@@ -10,6 +10,11 @@
     <PackageReference Include="SkiaSharp" Version="3.*" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- internal hesap metotları (lot, pip) birim testlerinden çağrılabilsin. -->
+    <InternalsVisibleTo Include="TradingJournal.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

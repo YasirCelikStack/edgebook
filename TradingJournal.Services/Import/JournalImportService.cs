@@ -174,7 +174,7 @@ public class JournalImportService
     private static async Task<HashSet<string>> LoadExistingIdsAsync(TradingJournalDbContext db)
         => (await db.Trades.Where(t => t.ExternalId != null).Select(t => t.ExternalId!).ToListAsync()).ToHashSet();
 
-    private static Trade CreateTrade(ImportedTrade item, Instrument instrument, decimal riskAmount)
+    internal static Trade CreateTrade(ImportedTrade item, Instrument instrument, decimal riskAmount)
     {
         decimal stopDistance = Math.Abs(item.EntryPrice - item.StopLoss);
         if (stopDistance == 0)
@@ -262,7 +262,7 @@ public class JournalImportService
     }
 
     // (pip büyüklüğü, 1 lotta 1 pip'in dolar değeri)
-    private static (decimal PipSize, decimal PipValuePerLot) ForexSpecFor(string symbol)
+    internal static (decimal PipSize, decimal PipValuePerLot) ForexSpecFor(string symbol)
     {
         string s = symbol.ToUpperInvariant();
 
