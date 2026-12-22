@@ -12,7 +12,8 @@ namespace TradingJournal.Services.Ai;
 // Model seçimi: Model adları sık değişir ve popüler modeller zaman zaman "yoğun" (503) hatası verir.
 // Bu yüzden ayarlanan model bulunamazsa (404), yoğunsa (5xx), o modelin kotası dolmuşsa (429) ya da
 // zamanında cevap vermezse; hesabın erişebildiği modeller listelenir ve sıradaki uygun model denenir
-// (en fazla 3 model). Cevap veren model hatırlanır, sonraki isteklerde önce o kullanılır.
+// (en fazla 4 model). Büyük Flash modelleri çoğu zaman birlikte yoğunlaştığı için araya hafif Flash-Lite
+// modelleri konur. Cevap veren model hatırlanır, sonraki isteklerde önce o kullanılır.
 public class GeminiProvider : IAiProvider
 {
     // Varsayılan model: 21 Kasım'da ücretsiz katmanda cevap veren model (3.8 ve 3.7 o gün yoğundu).
@@ -23,9 +24,9 @@ public class GeminiProvider : IAiProvider
     // Dakikalık sınıra takılınca Gemini'nin söylediği süre bu kadar ya da daha kısaysa beklenip tekrar denenir.
     private static readonly TimeSpan MaxRetryWait = TimeSpan.FromSeconds(40);
     private const string BaseUrl = "https://generativelanguage.googleapis.com/v1beta";
-    private const int MaxModelAttempts = 3;
-    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan TestAttemptTimeout = TimeSpan.FromSeconds(60);
+    private const int MaxModelAttempts = 4;
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan TestAttemptTimeout = TimeSpan.FromSeconds(30);
 
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromSeconds(180) };
 
@@ -58,6 +59,8 @@ public class GeminiProvider : IAiProvider
     {
         if (_workingModel == model) return;
         _workingModel = model;
+        // Flash-Lite yoğunluk için yedektir: bu oturumda kullanılır, sonraki açılışta yine asıl model denenir.
+        if (model.Contains("lite")) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(WorkingModelFile)!);
@@ -69,11 +72,18 @@ public class GeminiProvider : IAiProvider
         }
     }
 
+    private readonly HttpClient _http;
     private readonly string _apiKey;
     private readonly string _model;
 
-    public GeminiProvider(string? apiKey, string? model = null)
+    public GeminiProvider(string? apiKey, string? model = null) : this(apiKey, model, SharedHttp)
     {
+    }
+
+    // Testler internete çıkmadan sahte bir HttpClient verebilsin diye ayrı kurucu.
+    internal GeminiProvider(string? apiKey, string? model, HttpClient http)
+    {
+        _http = http;
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new AiAuthenticationException("Gemini API anahtarı girilmemiş. Koç sayfasındaki \"Anahtar ayarla\" düğmesini kullan.");
         _apiKey = apiKey.Trim();
@@ -193,7 +203,7 @@ public class GeminiProvider : IAiProvider
         };
         request.Headers.Add("x-goog-api-key", _apiKey);
 
-        using HttpResponseMessage response = await SharedHttp.SendAsync(request, ct);
+        using HttpResponseMessage response = await _http.SendAsync(request, ct);
         string json = await response.Content.ReadAsStringAsync(ct);
 
         if (response.StatusCode == HttpStatusCode.BadRequest && ThinkingLevels[_thinkingLevelIndex] is not null
@@ -268,7 +278,7 @@ public class GeminiProvider : IAiProvider
             step.CancelAfter(TimeSpan.FromSeconds(20));
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/models?pageSize=200");
             request.Headers.Add("x-goog-api-key", _apiKey);
-            using HttpResponseMessage response = await SharedHttp.SendAsync(request, step.Token);
+            using HttpResponseMessage response = await _http.SendAsync(request, step.Token);
             string json = await response.Content.ReadAsStringAsync(step.Token);
             if (!response.IsSuccessStatusCode)
             {
@@ -314,34 +324,50 @@ public class GeminiProvider : IAiProvider
     }
 
     // Hesabın erişebildiği, metin üretebilen modelleri tercih sırasıyla döndürür:
-    // önce kararlı Flash modelleri (en yeni önce), sonra önizleme Flash'lar, en son Flash-Lite.
+    // bkz. OrderCandidates.
     private async Task<List<string>> ListCandidateModelsAsync(CancellationToken ct)
     {
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/models?pageSize=200");
             request.Headers.Add("x-goog-api-key", _apiKey);
-            using HttpResponseMessage response = await SharedHttp.SendAsync(request, ct);
+            using HttpResponseMessage response = await _http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
                 return new List<string>();
 
             ModelList? list = await response.Content.ReadFromJsonAsync<ModelList>(ct);
-            // "omni" modellerinin ücretsiz katmanda hakkı yok (21 Kasım denemesi); "latest" takma adları zaten aynı modele gider.
-            string[] excluded = ["image", "tts", "audio", "live", "embedding", "vision", "latest", "omni"];
-
-            return (list?.Models ?? [])
+            return OrderCandidates((list?.Models ?? [])
                 .Where(m => m.Methods?.Contains("generateContent") == true)
-                .Select(m => m.Name.Replace("models/", ""))
-                .Where(n => n.Contains("flash") && !excluded.Any(word => n.Contains(word)))
-                .OrderBy(n => n.Contains("lite"))
-                .ThenBy(n => n.Contains("preview") || n.Contains("exp"))
-                .ThenByDescending(n => n, StringComparer.Ordinal)
-                .ToList();
+                .Select(m => m.Name.Replace("models/", "")));
         }
         catch (HttpRequestException)
         {
             return new List<string>();
         }
+    }
+
+    // Deneme sırası: bir Flash-Lite, bir Flash, bir Flash-Lite... (her grupta kararlı ve en yeni olan önce).
+    // Lite önce gelir, çünkü buraya zaten bir Flash modeli cevap vermediği için gelinir.
+    internal static List<string> OrderCandidates(IEnumerable<string> modelNames)
+    {
+        // "omni" modellerinin ücretsiz katmanda hakkı yok (21 Kasım denemesi); "latest" takma adları zaten aynı modele gider.
+        string[] excluded = ["image", "tts", "audio", "live", "embedding", "vision", "latest", "omni"];
+
+        List<string> flash = modelNames
+            .Where(n => n.Contains("flash") && !excluded.Any(word => n.Contains(word)))
+            .OrderBy(n => n.Contains("preview") || n.Contains("exp"))
+            .ThenByDescending(n => n, StringComparer.Ordinal)
+            .ToList();
+        List<string> lite = flash.Where(n => n.Contains("lite")).ToList();
+        List<string> full = flash.Except(lite).ToList();
+
+        var ordered = new List<string>();
+        for (int i = 0; i < Math.Max(lite.Count, full.Count); i++)
+        {
+            if (i < lite.Count) ordered.Add(lite[i]);
+            if (i < full.Count) ordered.Add(full[i]);
+        }
+        return ordered;
     }
 
     // 429 cevabından hangi kotanın aşıldığını ve ne kadar beklenmesi gerektiğini çıkarır.

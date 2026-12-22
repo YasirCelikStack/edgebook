@@ -180,10 +180,25 @@ public class CoachPage : PageBase
         }
         await RunBusyAsync(async () =>
         {
-            SetReportText("Koç işlemlerini inceliyor... (genelde 15-45 saniye sürer)", Theme.TextMuted);
+            SetReportText("Koç işlemlerini inceliyor... (genelde 15-45 saniye; Gemini yoğunsa 3 dakikayı bulabilir)", Theme.TextMuted);
             await CreateCoach().CreateReportAsync(_trades, ScopeKey, ScopeName);
             ShowSavedReport();
-        }, onAiError: ex => SetReportText(ex.Message, ErrorColor(ex)));
+        }, onAiError: ShowReportError);
+    }
+
+    // Yeni rapor alınamazsa kayıtlı rapor kaybolmasın: hata kısaca üstte, eski rapor altında gösterilir.
+    private void ShowReportError(AiException ex)
+    {
+        CoachReport? saved = CoachReportStore.Load(ScopeKey);
+        if (saved is null)
+        {
+            SetReportText(ex.Message, ErrorColor(ex));
+            return;
+        }
+
+        ShowSavedReport();
+        string note = $"{ex.Message.Split('\n')[0]}\nAşağıda kayıtlı son rapor var ({saved.CreatedAt:dd.MM.yyyy HH:mm}).\n\n";
+        SetReportText(saved.Text, Theme.Text, note, ErrorColor(ex));
     }
 
     private async Task AskAsync(string question)
@@ -292,9 +307,16 @@ public class CoachPage : PageBase
         ScrollBars = RichTextBoxScrollBars.Vertical
     };
 
-    private void SetReportText(string text, Color color)
+    // note: raporun üstünde ayrı renkte gösterilecek kısa bilgi (isteğe bağlı).
+    private void SetReportText(string text, Color color, string? note = null, Color noteColor = default)
     {
         _reportText.Clear();
+        if (note is not null)
+        {
+            _reportText.SelectionFont = _reportText.Font;
+            _reportText.SelectionColor = noteColor;
+            _reportText.AppendText(note);
+        }
         _reportText.SelectionColor = color;
         foreach (string line in text.Split('\n'))
         {
