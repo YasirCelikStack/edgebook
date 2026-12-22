@@ -43,7 +43,7 @@ public class DemoDataGenerator
     private const string RuleKillzone = "Killzone içinde giriş";
     private const string RuleRisk = "Risk hesabın %1'ini geçmiyor";
     private const string RuleNews = "Önemli habere 30 dk'dan fazla var";
-    private static readonly string[] ChecklistRules = [RuleBias, RuleKillzone, RuleRisk, RuleNews];
+    internal static readonly string[] ChecklistRules = [RuleBias, RuleKillzone, RuleRisk, RuleNews];
 
     private static readonly string[] WinNotes =
     [
@@ -140,7 +140,7 @@ public class DemoDataGenerator
     }
 
     // Dengeli tablo: hesap makul kârda, düşüşler sınırlı, son ay artıda;
-    // ama analizde bulunacak zayıf noktalar (Cuma, FOMO/Revenge) gerçekten zararda.
+    // ama analizde bulunacak zayıf noktalar (en kötü gün Cuma, FOMO/Revenge, kural çiğnenen işlemler) gerçekten zararda.
     internal static bool IsBalanced(List<Trade> trades, decimal initialBalance, DateTime now)
     {
         TradeStatistics all = new StatisticsService().Calculate(trades);
@@ -152,6 +152,9 @@ public class DemoDataGenerator
             && NetOf(t => t.CloseTime >= now.AddDays(-30)) > 0
             && NetOf(t => SessionClassifier.GetSession(t.OpenTime) == TradingSession.London) > 0
             && NetOf(t => t.OpenTime.DayOfWeek == DayOfWeek.Friday) < -initialBalance * 0.01m
+            && NetOf(t => t.OpenTime.DayOfWeek == DayOfWeek.Friday) == Enum.GetValues<DayOfWeek>().Min(d => NetOf(t => t.OpenTime.DayOfWeek == d))
+            // Kullanıcının aynı adlı stratejisinde kendi kuralları varsa örnek ihlal oluşmaz; o zaman bu şart aranmaz.
+            && (trades.All(t => t.Compliance != RuleCompliance.Broken) || NetOf(t => t.Compliance == RuleCompliance.Broken) < -initialBalance * 0.01m)
             && NetOf(t => t.Tags.Any(tag => tag.Name is "FOMO" or "Revenge")) < -initialBalance * 0.01m;
     }
 

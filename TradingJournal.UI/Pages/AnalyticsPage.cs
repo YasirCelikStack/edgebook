@@ -28,6 +28,9 @@ public class AnalyticsPage : PageBase
     };
 
     private readonly CardPanel _pivotCard = new("Pivot tablo") { Dock = DockStyle.Fill };
+    private readonly WhatIfService _whatIf = new();
+    private readonly CardPanel _whatIfCard = new("Bu hatayı yapmasaydım?") { Hint = "geçmişe bakar" };
+    private readonly InsightList _whatIfList = new() { Dock = DockStyle.Fill };
     private readonly RuleComplianceService _compliance = new();
     private readonly CardPanel _complianceCard = new("Kural uyumu") { Hint = "kontrol listesi" };
     private readonly InsightList _complianceList = new() { Dock = DockStyle.Fill };
@@ -68,6 +71,7 @@ public class AnalyticsPage : PageBase
 
         _pivotCard.Controls.Add(_pivot);
         _behaviorCard.Controls.Add(_behavior);
+        _whatIfCard.Controls.Add(_whatIfList);
         _complianceCard.Controls.Add(_complianceList);
         _bestCard.Controls.Add(_best);
         _worstCard.Controls.Add(_worst);
@@ -76,7 +80,7 @@ public class AnalyticsPage : PageBase
         _side = new XtraScrollableControl { Dock = DockStyle.Right, Width = 372, BackColor = Theme.Background, Padding = new Padding(0, 0, 4, 0) };
         _side.Appearance.BackColor = Theme.Background;
         // Dock=Top'ta son eklenen en üstte durur: alttan üste doğru ekliyoruz, aralara boşluk koyuyoruz.
-        CardPanel[] order = [_worstCard, _bestCard, _behaviorCard, _complianceCard];
+        CardPanel[] order = [_worstCard, _bestCard, _behaviorCard, _complianceCard, _whatIfCard];
         for (int i = 0; i < order.Length; i++)
         {
             order[i].Dock = DockStyle.Top;
@@ -138,6 +142,7 @@ public class AnalyticsPage : PageBase
         _pivotCard.Hint = $"{closed.Count} kapanmış işlem";
         _pivotCard.Invalidate();
 
+        UpdateWhatIf(closed);
         UpdateCompliance(closed);
         UpdateBehavior(trades);
         UpdateEdges(closed);
@@ -188,10 +193,25 @@ public class AnalyticsPage : PageBase
     // Kartın yüksekliği = başlık alanı + satırlar. Böylece alttaki satırlar kesilmez.
     private void FitSideCards()
     {
+        _whatIfCard.Height = 44 + _whatIfList.PreferredHeight + 16;
         _complianceCard.Height = 44 + _complianceList.PreferredHeight + 16;
         _behaviorCard.Height = 44 + _behavior.PreferredHeight + 16;
         _bestCard.Height = 44 + _best.PreferredHeight + 16;
         _worstCard.Height = 44 + _worst.PreferredHeight + 16;
+    }
+
+    // Her hatanın bedeli: o işlemler olmasaydı net sonuç ne kadar farklı olurdu?
+    private void UpdateWhatIf(List<Trade> closed)
+    {
+        List<InsightList.Line> lines = _whatIf.Analyze(closed)
+            .Select(r => new InsightList.Line(
+                r.Title,
+                $"{r.Cost:+#,0;-#,0;0}",
+                $"{r.Actual.NetProfit:+#,0;-#,0;0} yerine {r.Without.NetProfit:+#,0;-#,0;0} · {r.RemovedTrades} işlem",
+                Theme.ForValue(r.Cost)))
+            .ToList();
+        _whatIfList.SetLines(lines,
+            "FOMO / intikam etiketli, kural çiğnenen ya da sürekli kaybettiren gün ve seanslardaki işlemlerin bedeli burada görünür.");
     }
 
     // Kontrol listesine uyulan ve çiğnenen işlemlerin karşılaştırması + en çok çiğnenen kurallar.

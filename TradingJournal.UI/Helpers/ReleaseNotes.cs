@@ -18,6 +18,9 @@ public static class ReleaseNotes
                 "ne anlama geldiği sade bir dille ve örnekle açıklanır."),
             new("\uE897", "Trading nedir?",
                 "Sol menüdeki yeni pencere; trading, trader, Long/Short, stop loss ve lot gibi kavramları hiç bilmeyenler için anlatır."),
+            new("\uE7BA", "Bu hatayı yapmasaydım?",
+                "Analiz sayfasındaki yeni kart: FOMO / intikam işlemleri, çiğnenen kurallar, en zayıf günün ve en zayıf seansın " +
+                "sana kaça mal olduğunu gösterir."),
             new("\uE99A", "Yoğunluğa dayanıklı koç",
                 "Gemini'nin ana modelleri yoğunsa koç otomatik olarak hafif modellere geçer. Yeni rapor alınamazsa kayıtlı son rapor ekranda kalır. " +
                 "Soru kutusunun ve hazır soruların bazen kaybolması da düzeltildi."),

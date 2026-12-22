@@ -35,7 +35,11 @@ public class DemoDataTests
 
     private static Dictionary<string, Strategy> Strategies()
         => new[] { "London Sweep + FVG", "NY Breaker Block", "Asya Range Kırılımı", "Trend Devamı" }
-            .ToDictionary(n => n, n => new Strategy { Name = n });
+            .ToDictionary(n => n, n => new Strategy
+            {
+                Name = n,
+                Rules = DemoDataGenerator.ChecklistRules.Select(text => new StrategyRule { Text = text }).ToList()
+            });
 
     private static Dictionary<string, Tag> Tags()
         => new[] { "A+ Setup", "FOMO", "Revenge", "Haber Günü", "Erken Çıkış" }
