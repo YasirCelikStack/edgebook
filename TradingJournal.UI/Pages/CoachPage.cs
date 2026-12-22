@@ -307,16 +307,10 @@ public class CoachPage : PageBase
 
     // ---------------- Metin alanları ----------------
 
-    private static RichTextBox CreateTextBox() => new()
+    private static RichTextBox CreateTextBox() => new DarkRichTextBox
     {
         Dock = DockStyle.Fill,
-        ReadOnly = true,
-        BorderStyle = BorderStyle.None,
-        BackColor = Theme.Card,
-        ForeColor = Theme.Text,
-        Font = new Font(Theme.FontName, 10.5f),
-        DetectUrls = false,
-        ScrollBars = RichTextBoxScrollBars.Vertical
+        Font = new Font(Theme.FontName, 10.5f)
     };
 
     // note: raporun üstünde ayrı renkte gösterilecek kısa bilgi (isteğe bağlı).
